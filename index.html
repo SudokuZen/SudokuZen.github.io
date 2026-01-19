@@ -1,0 +1,1180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SudokuZen - Mindful Puzzle Experience</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Segoe+UI:wght@300;400;500;600;700&display=swap');
+        
+        * {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: #f0f2f5;
+            min-height: 100vh;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+        
+        .cell {
+            aspect-ratio: 1;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: clamp(1rem, 4vw, 1.5rem);
+        }
+        
+        .cell:hover:not(.locked) {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(24, 119, 242, 0.3);
+        }
+        
+        .cell.selected {
+            background: #e7f3ff !important;
+            border: 2px solid #1877f2 !important;
+            transform: scale(1.08);
+            box-shadow: 0 8px 16px rgba(24, 119, 242, 0.4);
+        }
+        
+        .cell.same-number {
+            background: #d8e9f7 !important;
+        }
+        
+        .cell.error {
+            background: #ffebe9 !important;
+            border: 2px solid #e4335a !important;
+            animation: shake 0.5s;
+        }
+        
+        .cell.locked {
+            background: #f0f2f5;
+            font-weight: 700;
+            color: #050505;
+        }
+        
+        .cell.completed {
+            background: #d4edda !important;
+            color: #155724;
+            font-weight: 600;
+        }
+        
+        .cell.completed.locked {
+            background: #c3e6cb !important;
+        }
+        
+        @keyframes completePulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+        
+        .complete-animation {
+            animation: completePulse 0.5s ease-out;
+        }
+        
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+        
+        @keyframes fadeInUp {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        @keyframes confetti {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+        
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+            animation: confetti 3s ease-out forwards;
+        }
+        
+        .fade-in {
+            animation: fadeInUp 0.6s ease-out;
+        }
+        
+        .number-btn {
+            transition: all 0.2s ease;
+            font-size: clamp(1rem, 3.5vw, 1.25rem);
+            padding: clamp(0.75rem, 3vw, 1rem);
+        }
+        
+        .number-btn:hover {
+            transform: scale(1.05);
+            filter: brightness(0.95);
+        }
+        
+        .number-btn:active {
+            transform: scale(0.98);
+        }
+        
+        @media (max-width: 640px) {
+            .number-btn:hover {
+                transform: none;
+            }
+            
+            .cell:hover:not(.locked) {
+                transform: none;
+                box-shadow: none;
+            }
+        }
+        
+        .fb-card {
+            background: white;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1), 0 8px 16px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+        }
+        
+        .fb-button {
+            background: #1877f2;
+            color: white;
+            font-weight: 600;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        
+        .fb-button:hover {
+            background: #166fe5;
+        }
+        
+        .fb-button:active {
+            transform: scale(0.98);
+        }
+        
+        .stat-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+        
+        .stat-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+        }
+        
+        @media (max-width: 640px) {
+            .stat-card:hover {
+                transform: none;
+            }
+        }
+        
+        .fb-green {
+            background: #42b72a;
+        }
+        
+        .fb-green:hover {
+            background: #36a420;
+        }
+        
+        .fb-red {
+            background: #e4335a;
+        }
+        
+        .fb-red:hover {
+            background: #d62d4f;
+        }
+        
+        .fb-orange {
+            background: #ff6b35;
+        }
+        
+        .fb-orange:hover {
+            background: #f05a28;
+        }
+        
+        /* Mobile optimizations */
+        @media (max-width: 640px) {
+            body {
+                padding: 0.5rem;
+            }
+            
+            .game-container {
+                padding: 1rem !important;
+            }
+        }
+        
+        @media (min-width: 641px) and (max-width: 1024px) {
+            body {
+                padding: 1.5rem;
+            }
+        }
+        
+        /* Prevent zoom on input focus for iOS */
+        @media (max-width: 640px) {
+            select, input, textarea {
+                font-size: 16px !important;
+            }
+        }
+        
+        /* Better touch targets */
+        @media (hover: none) {
+            .cell {
+                min-height: 44px;
+            }
+        }
+
+        /* Custom slider styling */
+        input[type="range"].slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #9333ea 0%, #ec4899 100%);
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        input[type="range"].slider::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #9333ea 0%, #ec4899 100%);
+            cursor: pointer;
+            border: none;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .track-item.active {
+            background: linear-gradient(135deg, #dbeafe 0%, #e0e7ff 100%) !important;
+            border: 2px solid #3b82f6;
+        }
+
+        @keyframes pulse-ring {
+            0% {
+                box-shadow: 0 0 0 0 rgba(147, 51, 234, 0.7);
+            }
+            70% {
+                box-shadow: 0 0 0 10px rgba(147, 51, 234, 0);
+            }
+            100% {
+                box-shadow: 0 0 0 0 rgba(147, 51, 234, 0);
+            }
+        }
+
+        .music-playing {
+            animation: pulse-ring 2s infinite;
+        }
+    </style>
+</head>
+<body class="p-2 sm:p-4 md:p-8">
+    <div class="max-w-2xl mx-auto">
+        <!-- Header with Facebook Style -->
+        <div class="text-center mb-4 sm:mb-6 fade-in">
+            <div class="flex items-center justify-center gap-2 sm:gap-3 mb-2">
+                <div class="w-10 h-10 sm:w-14 sm:h-14 bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl sm:rounded-2xl flex items-center justify-center text-white text-2xl sm:text-3xl font-bold shadow-lg transform rotate-3">
+                    ✨
+                </div>
+                <h1 class="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold bg-gradient-to-r from-blue-600 via-blue-700 to-indigo-600 bg-clip-text text-transparent">
+                    SudokuZen
+                </h1>
+            </div>
+            <p class="text-gray-600 text-sm sm:text-base md:text-lg font-medium px-4">Find your flow, solve with peace</p>
+        </div>
+
+        <!-- Stats Bar - Facebook Style -->
+        <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-4 sm:mb-6 fade-in">
+            <div class="stat-card p-3 sm:p-4 text-center">
+                <div class="text-2xl sm:text-3xl font-bold text-blue-600" id="timer">00:00</div>
+                <div class="text-xs sm:text-sm text-gray-600">Time</div>
+            </div>
+            <div class="stat-card p-3 sm:p-4 text-center">
+                <div class="text-2xl sm:text-3xl font-bold text-red-500" id="mistakes">0</div>
+                <div class="text-xs sm:text-sm text-gray-600">Mistakes</div>
+            </div>
+            <div class="stat-card p-3 sm:p-4 text-center">
+                <div class="text-2xl sm:text-3xl font-bold text-green-600" id="difficulty">Easy</div>
+                <div class="text-xs sm:text-sm text-gray-600">Level</div>
+            </div>
+        </div>
+
+        <!-- Game Board - Facebook Card Style -->
+        <div class="fb-card p-3 sm:p-4 md:p-6 lg:p-8 mb-4 sm:mb-6 fade-in">
+            <div id="board" class="grid grid-cols-9 gap-0 max-w-lg mx-auto mb-4 sm:mb-6 border-2 border-gray-300 rounded-lg overflow-hidden shadow-md bg-white"></div>
+            
+            <!-- Number Pad - Facebook Blue Theme -->
+            <div class="grid grid-cols-5 gap-1.5 sm:gap-2 mb-3 sm:mb-4">
+                <button onclick="selectNumber(1)" class="number-btn fb-button rounded-lg font-bold shadow-md">1</button>
+                <button onclick="selectNumber(2)" class="number-btn fb-button rounded-lg font-bold shadow-md">2</button>
+                <button onclick="selectNumber(3)" class="number-btn fb-button rounded-lg font-bold shadow-md">3</button>
+                <button onclick="selectNumber(4)" class="number-btn fb-button rounded-lg font-bold shadow-md">4</button>
+                <button onclick="selectNumber(5)" class="number-btn fb-button rounded-lg font-bold shadow-md">5</button>
+                <button onclick="selectNumber(6)" class="number-btn fb-button rounded-lg font-bold shadow-md">6</button>
+                <button onclick="selectNumber(7)" class="number-btn fb-button rounded-lg font-bold shadow-md">7</button>
+                <button onclick="selectNumber(8)" class="number-btn fb-button rounded-lg font-bold shadow-md">8</button>
+                <button onclick="selectNumber(9)" class="number-btn fb-button rounded-lg font-bold shadow-md">9</button>
+                <button onclick="eraseCell()" class="number-btn fb-red text-white rounded-lg font-bold shadow-md">✕</button>
+            </div>
+
+            <!-- Control Buttons -->
+            <div class="grid grid-cols-2 gap-2 sm:gap-3">
+                <button onclick="getHint()" class="fb-green text-white font-bold py-3 sm:py-4 rounded-lg shadow-md hover:shadow-lg transition-all text-sm sm:text-base">
+                    💡 Hint
+                </button>
+                <button onclick="showDifficultyModal()" class="fb-orange text-white font-bold py-3 sm:py-4 rounded-lg shadow-md hover:shadow-lg transition-all text-sm sm:text-base">
+                    🎮 New Game
+                </button>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-center text-gray-500 text-xs sm:text-sm px-4">
+            <p>© 2026 SudokuZen · Crafted with 🧘 for mindful puzzling</p>
+        </div>
+
+        <!-- Floating Help Button -->
+        <button onclick="showHelpModal()" class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 w-12 h-12 sm:w-14 sm:h-14 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 transition-all flex items-center justify-center text-xl sm:text-2xl z-40 hover:scale-110">
+            ?
+        </button>
+
+        <!-- Floating Music Player Button -->
+        <button onclick="toggleMusicPlayer()" class="fixed bottom-20 right-4 sm:bottom-24 sm:right-6 w-12 h-12 sm:w-14 sm:h-14 bg-gradient-to-br from-purple-600 to-pink-600 text-white rounded-full shadow-lg hover:shadow-xl transition-all flex items-center justify-center text-xl sm:text-2xl z-40 hover:scale-110">
+            🎵
+        </button>
+
+        <!-- Music Player Modal -->
+<!-- Music Player Modal (YouTube Playlist) -->
+<div id="musicPlayerModal"
+     class="hidden fixed inset-0 sm:inset-auto
+            sm:bottom-6 sm:right-6
+            sm:w-96
+            bg-white sm:rounded-2xl
+            shadow-2xl z-50
+            flex flex-col">
+
+    <!-- Header -->
+    <div class="bg-gradient-to-r from-purple-600 to-pink-600
+                p-4 text-white
+                flex justify-between items-center">
+        <h3 class="font-bold text-lg flex items-center gap-2">
+            🎵 Focus Music
+        </h3>
+        <button onclick="toggleMusicPlayer()"
+                class="text-white text-2xl leading-none">
+            ×
+        </button>
+    </div>
+
+    <!-- Player -->
+    <div class="relative w-full aspect-video bg-black">
+        <iframe
+            class="absolute inset-0 w-full h-full"
+            src="https://www.youtube.com/embed/videoseries?list=PL4z_RyE17TOtDAhtHXwbgI2kkwIp78_-9"
+            title="YouTube playlist player"
+            frameborder="0"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen>
+        </iframe>
+    </div>
+
+    <!-- Footer -->
+    <div class="p-3 text-center text-sm text-gray-600 bg-gray-50">
+        🎧 Use YouTube controls to change songs
+    </div>
+</div>
+
+    <!-- Difficulty Modal - Facebook Style -->
+    <div id="difficultyModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="fb-card p-8 max-w-md w-full transform scale-95 transition-transform" style="animation: fadeInUp 0.3s forwards;">
+            <h2 class="text-3xl font-bold text-center mb-2 text-gray-900">Choose Difficulty</h2>
+            <p class="text-center text-gray-600 mb-6">Select your challenge level</p>
+            <div class="space-y-3">
+                <button onclick="startNewGame('easy')" class="w-full fb-green text-white font-bold py-4 rounded-lg shadow-md hover:shadow-lg transition-all">
+                    🌱 Easy
+                </button>
+                <button onclick="startNewGame('medium')" class="w-full fb-orange text-white font-bold py-4 rounded-lg shadow-md hover:shadow-lg transition-all">
+                    🔥 Medium
+                </button>
+                <button onclick="startNewGame('hard')" class="w-full fb-red text-white font-bold py-4 rounded-lg shadow-md hover:shadow-lg transition-all">
+                    💪 Hard
+                </button>
+                <button onclick="hideDifficultyModal()" class="w-full bg-gray-200 text-gray-700 font-bold py-4 rounded-lg shadow-md hover:bg-gray-300 transition-all">
+                    Cancel
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Win Modal - Facebook Style -->
+    <div id="winModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
+        <div class="fb-card p-8 max-w-md w-full text-center">
+            <div class="text-6xl mb-4">🎉</div>
+            <h2 class="text-4xl font-bold mb-4" style="color: #1877f2;">Congratulations!</h2>
+            <p class="text-xl mb-2 text-gray-700">You solved the puzzle!</p>
+            <p class="text-gray-600 mb-6">Time: <span id="finalTime" class="font-bold text-blue-600">00:00</span></p>
+            <div class="flex gap-3">
+                <button onclick="shareToFacebook()" class="flex-1 fb-button py-4 rounded-lg shadow-md hover:shadow-lg transition-all">
+                    📤 Share
+                </button>
+                <button onclick="hideWinModal(); showDifficultyModal();" class="flex-1 fb-green text-white font-bold py-4 rounded-lg shadow-md hover:shadow-lg transition-all">
+                    Play Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Help Modal - Facebook Style -->
+    <div id="helpModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50 overflow-y-auto">
+        <div class="fb-card p-8 max-w-2xl w-full my-8 max-h-[90vh] overflow-y-auto" style="animation: fadeInUp 0.3s forwards;">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-3xl font-bold text-gray-900">📖 How to Play SudokuZen</h2>
+                <button onclick="hideHelpModal()" class="text-gray-500 hover:text-gray-700 text-3xl leading-none">&times;</button>
+            </div>
+            
+            <div class="space-y-6 text-left">
+                <!-- Game Rules -->
+                <div>
+                    <h3 class="text-xl font-bold text-blue-600 mb-3">🎯 Game Rules</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg space-y-2 text-gray-700">
+                        <p>• Fill the 9×9 grid with numbers 1 through 9</p>
+                        <p>• Each <strong>row</strong> must contain all digits 1-9 without repetition</p>
+                        <p>• Each <strong>column</strong> must contain all digits 1-9 without repetition</p>
+                        <p>• Each <strong>3×3 box</strong> must contain all digits 1-9 without repetition</p>
+                        <p>• Some cells are pre-filled and cannot be changed</p>
+                    </div>
+                </div>
+
+                <!-- Keyboard Controls -->
+                <div>
+                    <h3 class="text-xl font-bold text-blue-600 mb-3">⌨️ Keyboard Controls</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg space-y-2 text-gray-700">
+                        <p><strong>Arrow Keys (↑ ↓ ← →)</strong> - Navigate between cells</p>
+                        <p><strong>Number Keys (1-9)</strong> - Enter numbers directly</p>
+                        <p><strong>Backspace / Delete</strong> - Erase selected cell</p>
+                        <p><strong>Tab</strong> - Move to next empty cell</p>
+                    </div>
+                </div>
+
+                <!-- Mouse/Touch Controls -->
+                <div>
+                    <h3 class="text-xl font-bold text-blue-600 mb-3">🖱️ Mouse & Touch Controls</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg space-y-2 text-gray-700">
+                        <p><strong>Click/Tap a cell</strong> - Select it</p>
+                        <p><strong>Click number buttons</strong> - Enter numbers</p>
+                        <p><strong>Click ✕ button</strong> - Erase selected cell</p>
+                    </div>
+                </div>
+
+                <!-- Visual Feedback -->
+                <div>
+                    <h3 class="text-xl font-bold text-blue-600 mb-3">🎨 Visual Feedback</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg space-y-2 text-gray-700">
+                        <p><span class="inline-block w-4 h-4 bg-blue-100 border-2 border-blue-600 rounded"></span> <strong>Blue Border</strong> - Selected cell</p>
+                        <p><span class="inline-block w-4 h-4 bg-blue-50 rounded"></span> <strong>Light Blue</strong> - Same numbers highlighted</p>
+                        <p><span class="inline-block w-4 h-4 bg-green-100 rounded"></span> <strong>Green</strong> - Completed row/column/box</p>
+                        <p><span class="inline-block w-4 h-4 bg-red-50 border-2 border-red-500 rounded"></span> <strong>Red</strong> - Incorrect number (error)</p>
+                        <p><span class="inline-block w-4 h-4 bg-gray-100 rounded"></span> <strong>Gray</strong> - Pre-filled numbers (locked)</p>
+                    </div>
+                </div>
+
+                <!-- Features -->
+                <div>
+                    <h3 class="text-xl font-bold text-blue-600 mb-3">✨ Features</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg space-y-2 text-gray-700">
+                        <p><strong>💡 Hint</strong> - Reveals the correct number for selected cell</p>
+                        <p><strong>🎮 New Game</strong> - Start a fresh puzzle (Easy/Medium/Hard)</p>
+                        <p><strong>⏱️ Timer</strong> - Tracks how long you take to solve</p>
+                        <p><strong>❌ Mistake Counter</strong> - Shows wrong entries</p>
+                    </div>
+                </div>
+
+                <!-- Tips -->
+                <div>
+                    <h3 class="text-xl font-bold text-blue-600 mb-3">💡 Pro Tips</h3>
+                    <div class="bg-gray-50 p-4 rounded-lg space-y-2 text-gray-700">
+                        <p>• Start with rows, columns, or boxes that have the most numbers filled</p>
+                        <p>• Look for cells where only one number can fit</p>
+                        <p>• Use the highlight feature to track same numbers</p>
+                        <p>• Take your time - Sudoku rewards patience and logic!</p>
+                    </div>
+                </div>
+            </div>
+
+            <button onclick="hideHelpModal()" class="w-full fb-button py-4 rounded-lg shadow-md hover:shadow-lg transition-all mt-6">
+                Got it!
+            </button>
+        </div>
+    </div>
+
+    <script>
+        let board = Array(9).fill().map(() => Array(9).fill(0));
+        let solution = Array(9).fill().map(() => Array(9).fill(0));
+        let selectedCell = null;
+        let mistakes = 0;
+        let timerInterval = null;
+        let seconds = 0;
+        let currentDifficulty = 'easy';
+        let audioContext = null;
+        let currentSource = null;
+        let isPlaying = false;
+        let currentTrackIndex = -1;
+        let gainNode = null;
+
+        // Calm music tracks (using royalty-free audio URLs)
+        const musicTracks = [
+            {
+                name: 'Peaceful Piano',
+                // Binaural beats for relaxation
+                url: 'https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js', // Placeholder - will generate
+                type: 'generated',
+                frequency: 432 // Hz - healing frequency
+            },
+            {
+                name: 'Nature Sounds',
+                type: 'generated',
+                frequency: 528 // Hz - transformation frequency
+            },
+            {
+                name: 'Lo-Fi Beats',
+                type: 'generated',
+                frequency: 396 // Hz - liberating guilt
+            },
+            {
+                name: 'Meditation Music',
+                type: 'generated',
+                frequency: 639 // Hz - relationships
+            },
+            {
+                name: 'Acoustic Guitar',
+                type: 'generated',
+                frequency: 741 // Hz - awakening intuition
+            }
+        ];
+
+        function initAudioContext() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                gainNode = audioContext.createGain();
+                gainNode.connect(audioContext.destination);
+                gainNode.gain.value = 0.5; // 50% volume
+            }
+        }
+
+        function toggleMusicPlayer() {
+            const modal = document.getElementById('musicPlayerModal');
+            modal.classList.toggle('hidden');
+        }
+
+        function playTrack(index, name) {
+            initAudioContext();
+            
+            // Stop current track
+            if (currentSource) {
+                currentSource.stop();
+                currentSource = null;
+            }
+
+            currentTrackIndex = index;
+            document.getElementById('currentTrackName').textContent = name;
+
+            // Highlight active track
+            document.querySelectorAll('.track-item').forEach((item, i) => {
+                if (i === index) {
+                    item.classList.add('active');
+                } else {
+                    item.classList.remove('active');
+                }
+            });
+
+            // Generate calming tone
+            generateCalmingTone(musicTracks[index].frequency);
+            
+            isPlaying = true;
+            updatePlayPauseButton();
+            
+            // Add pulsing animation to music button
+            document.querySelector('button[onclick="toggleMusicPlayer()"]').classList.add('music-playing');
+        }
+
+        function generateCalmingTone(frequency) {
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+
+            // Create oscillators for a rich, calming sound
+            const osc1 = audioContext.createOscillator();
+            const osc2 = audioContext.createOscillator();
+            const osc3 = audioContext.createOscillator();
+            
+            // Main frequency
+            osc1.frequency.value = frequency;
+            osc1.type = 'sine';
+            
+            // Harmonic
+            osc2.frequency.value = frequency * 1.5;
+            osc2.type = 'sine';
+            
+            // Sub-harmonic
+            osc3.frequency.value = frequency / 2;
+            osc3.type = 'sine';
+
+            // Create gain nodes for mixing
+            const gain1 = audioContext.createGain();
+            const gain2 = audioContext.createGain();
+            const gain3 = audioContext.createGain();
+            
+            gain1.gain.value = 0.4;
+            gain2.gain.value = 0.2;
+            gain3.gain.value = 0.3;
+
+            // Create LFO for gentle modulation
+            const lfo = audioContext.createOscillator();
+            const lfoGain = audioContext.createGain();
+            lfo.frequency.value = 0.5; // 0.5 Hz modulation
+            lfoGain.gain.value = 5;
+            
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc1.frequency);
+
+            // Connect everything
+            osc1.connect(gain1);
+            osc2.connect(gain2);
+            osc3.connect(gain3);
+            
+            gain1.connect(gainNode);
+            gain2.connect(gainNode);
+            gain3.connect(gainNode);
+
+            // Start oscillators
+            osc1.start();
+            osc2.start();
+            osc3.start();
+            lfo.start();
+
+            // Store reference
+            currentSource = {
+                oscillators: [osc1, osc2, osc3, lfo],
+                stop: function() {
+                    this.oscillators.forEach(osc => {
+                        try {
+                            osc.stop();
+                        } catch (e) {
+                            // Already stopped
+                        }
+                    });
+                }
+            };
+        }
+
+        function togglePlayPause() {
+            if (currentTrackIndex === -1) {
+                alert('Please select a track first!');
+                return;
+            }
+
+            initAudioContext();
+
+            if (isPlaying) {
+                // Pause
+                if (currentSource) {
+                    currentSource.stop();
+                    currentSource = null;
+                }
+                isPlaying = false;
+                document.querySelector('button[onclick="toggleMusicPlayer()"]').classList.remove('music-playing');
+            } else {
+                // Resume
+                generateCalmingTone(musicTracks[currentTrackIndex].frequency);
+                isPlaying = true;
+                document.querySelector('button[onclick="toggleMusicPlayer()"]').classList.add('music-playing');
+            }
+
+            updatePlayPauseButton();
+        }
+
+        function stopMusic() {
+            if (currentSource) {
+                currentSource.stop();
+                currentSource = null;
+            }
+            isPlaying = false;
+            currentTrackIndex = -1;
+            document.getElementById('currentTrackName').textContent = 'Select a track';
+            updatePlayPauseButton();
+            
+            // Remove active state from all tracks
+            document.querySelectorAll('.track-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            
+            // Remove pulsing animation
+            document.querySelector('button[onclick="toggleMusicPlayer()"]').classList.remove('music-playing');
+        }
+
+        function changeVolume(value) {
+            const volume = value / 100;
+            if (gainNode) {
+                gainNode.gain.value = volume;
+            }
+            document.getElementById('volumeValue').textContent = value + '%';
+        }
+
+        function updatePlayPauseButton() {
+            const icon = document.getElementById('playPauseIcon');
+            const text = document.getElementById('playPauseText');
+            
+            if (isPlaying) {
+                icon.textContent = '⏸️';
+                text.textContent = 'Pause';
+            } else {
+                icon.textContent = '▶️';
+                text.textContent = 'Play';
+            }
+        }
+
+        function initBoard() {
+            const boardEl = document.getElementById('board');
+            boardEl.innerHTML = '';
+            
+            for (let i = 0; i < 81; i++) {
+                const cell = document.createElement('div');
+                cell.className = 'cell bg-white border border-gray-200 flex items-center justify-center text-2xl font-semibold cursor-pointer';
+                cell.dataset.index = i;
+                
+                // Add thick borders for 3x3 boxes
+                const row = Math.floor(i / 9);
+                const col = i % 9;
+                if (col % 3 === 2 && col !== 8) cell.style.borderRight = '2px solid #65676b';
+                if (row % 3 === 2 && row !== 8) cell.style.borderBottom = '2px solid #65676b';
+                
+                cell.onclick = () => selectCell(i);
+                boardEl.appendChild(cell);
+            }
+        }
+
+        function generateSudoku(difficulty) {
+            solution = Array(9).fill().map(() => Array(9).fill(0));
+            fillBoard(solution);
+            board = solution.map(row => [...row]);
+            
+            const cellsToRemove = difficulty === 'easy' ? 35 : difficulty === 'medium' ? 45 : 55;
+            let removed = 0;
+            
+            while (removed < cellsToRemove) {
+                const row = Math.floor(Math.random() * 9);
+                const col = Math.floor(Math.random() * 9);
+                if (board[row][col] !== 0) {
+                    board[row][col] = 0;
+                    removed++;
+                }
+            }
+        }
+
+        function fillBoard(board) {
+            const nums = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+            
+            for (let row = 0; row < 9; row++) {
+                for (let col = 0; col < 9; col++) {
+                    if (board[row][col] === 0) {
+                        shuffle(nums);
+                        for (let num of nums) {
+                            if (isValid(board, row, col, num)) {
+                                board[row][col] = num;
+                                if (fillBoard(board)) return true;
+                                board[row][col] = 0;
+                            }
+                        }
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        function isValid(board, row, col, num) {
+            for (let x = 0; x < 9; x++) {
+                if (board[row][x] === num) return false;
+            }
+            
+            for (let x = 0; x < 9; x++) {
+                if (board[x][col] === num) return false;
+            }
+            
+            const boxRow = Math.floor(row / 3) * 3;
+            const boxCol = Math.floor(col / 3) * 3;
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    if (board[boxRow + i][boxCol + j] === num) return false;
+                }
+            }
+            
+            return true;
+        }
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        function renderBoard() {
+            const cells = document.querySelectorAll('.cell');
+            const completedCells = new Set();
+            
+            // Check for completed rows
+            for (let row = 0; row < 9; row++) {
+                if (isRowComplete(row)) {
+                    for (let col = 0; col < 9; col++) {
+                        completedCells.add(row * 9 + col);
+                    }
+                }
+            }
+            
+            // Check for completed columns
+            for (let col = 0; col < 9; col++) {
+                if (isColumnComplete(col)) {
+                    for (let row = 0; row < 9; row++) {
+                        completedCells.add(row * 9 + col);
+                    }
+                }
+            }
+            
+            // Check for completed 3x3 boxes
+            for (let boxRow = 0; boxRow < 3; boxRow++) {
+                for (let boxCol = 0; boxCol < 3; boxCol++) {
+                    if (isBoxComplete(boxRow, boxCol)) {
+                        for (let i = 0; i < 3; i++) {
+                            for (let j = 0; j < 3; j++) {
+                                const row = boxRow * 3 + i;
+                                const col = boxCol * 3 + j;
+                                completedCells.add(row * 9 + col);
+                            }
+                        }
+                    }
+                }
+            }
+            
+            cells.forEach((cell, index) => {
+                const row = Math.floor(index / 9);
+                const col = index % 9;
+                const value = board[row][col];
+                
+                cell.textContent = value || '';
+                cell.className = 'cell bg-white border border-gray-200 flex items-center justify-center text-2xl font-semibold cursor-pointer';
+                
+                if (col % 3 === 2 && col !== 8) cell.style.borderRight = '2px solid #65676b';
+                if (row % 3 === 2 && row !== 8) cell.style.borderBottom = '2px solid #65676b';
+                
+                // Check if cell is in a completed row/column/box
+                if (completedCells.has(index)) {
+                    cell.classList.add('completed');
+                }
+                
+                if (value !== 0 && solution[row][col] === value && !cell.dataset.userInput) {
+                    cell.classList.add('locked');
+                } else if (value !== 0 && value !== solution[row][col]) {
+                    cell.classList.add('error');
+                }
+            });
+        }
+        
+        function isRowComplete(row) {
+            const seen = new Set();
+            for (let col = 0; col < 9; col++) {
+                const value = board[row][col];
+                if (value === 0) return false;
+                if (seen.has(value)) return false;
+                seen.add(value);
+            }
+            return seen.size === 9;
+        }
+        
+        function isColumnComplete(col) {
+            const seen = new Set();
+            for (let row = 0; row < 9; row++) {
+                const value = board[row][col];
+                if (value === 0) return false;
+                if (seen.has(value)) return false;
+                seen.add(value);
+            }
+            return seen.size === 9;
+        }
+        
+        function isBoxComplete(boxRow, boxCol) {
+            const seen = new Set();
+            for (let i = 0; i < 3; i++) {
+                for (let j = 0; j < 3; j++) {
+                    const row = boxRow * 3 + i;
+                    const col = boxCol * 3 + j;
+                    const value = board[row][col];
+                    if (value === 0) return false;
+                    if (seen.has(value)) return false;
+                    seen.add(value);
+                }
+            }
+            return seen.size === 9;
+        }
+
+        function selectCell(index) {
+            selectedCell = index;
+            const cells = document.querySelectorAll('.cell');
+            const row = Math.floor(index / 9);
+            const col = index % 9;
+            const value = board[row][col];
+            
+            cells.forEach((cell, i) => {
+                cell.classList.remove('selected', 'same-number');
+                const r = Math.floor(i / 9);
+                const c = i % 9;
+                
+                if (i === index) {
+                    cell.classList.add('selected');
+                } else if (value !== 0 && board[r][c] === value) {
+                    cell.classList.add('same-number');
+                }
+            });
+        }
+
+        function selectNumber(num) {
+            if (selectedCell === null) return;
+            
+            const row = Math.floor(selectedCell / 9);
+            const col = selectedCell % 9;
+            const cells = document.querySelectorAll('.cell');
+            const cell = cells[selectedCell];
+            
+            if (cell.classList.contains('locked')) return;
+            
+            const previousValue = board[row][col];
+            board[row][col] = num;
+            cell.dataset.userInput = 'true';
+            
+            if (num !== solution[row][col]) {
+                mistakes++;
+                document.getElementById('mistakes').textContent = mistakes;
+                cell.classList.add('error');
+                setTimeout(() => cell.classList.remove('error'), 500);
+            }
+            
+            // Check if this completion creates a completed row/column/box
+            const wasRowComplete = previousValue !== 0 ? false : isRowComplete(row);
+            const wasColComplete = previousValue !== 0 ? false : isColumnComplete(col);
+            const boxRow = Math.floor(row / 3);
+            const boxCol = Math.floor(col / 3);
+            const wasBoxComplete = previousValue !== 0 ? false : isBoxComplete(boxRow, boxCol);
+            
+            renderBoard();
+            
+            // Add animation to newly completed cells
+            if (wasRowComplete || wasColComplete || wasBoxComplete) {
+                setTimeout(() => {
+                    cells.forEach((c, i) => {
+                        if (c.classList.contains('completed')) {
+                            c.classList.add('complete-animation');
+                            setTimeout(() => c.classList.remove('complete-animation'), 500);
+                        }
+                    });
+                }, 50);
+            }
+            
+            checkWin();
+        }
+
+        function eraseCell() {
+            if (selectedCell === null) return;
+            
+            const row = Math.floor(selectedCell / 9);
+            const col = selectedCell % 9;
+            const cells = document.querySelectorAll('.cell');
+            const cell = cells[selectedCell];
+            
+            if (cell.classList.contains('locked')) return;
+            
+            board[row][col] = 0;
+            delete cell.dataset.userInput;
+            renderBoard();
+        }
+
+        function getHint() {
+            if (selectedCell === null) {
+                alert('Please select a cell first!');
+                return;
+            }
+            
+            const row = Math.floor(selectedCell / 9);
+            const col = selectedCell % 9;
+            const cells = document.querySelectorAll('.cell');
+            const cell = cells[selectedCell];
+            
+            if (cell.classList.contains('locked')) return;
+            
+            board[row][col] = solution[row][col];
+            cell.dataset.userInput = 'false';
+            renderBoard();
+            checkWin();
+        }
+
+        function checkWin() {
+            for (let i = 0; i < 9; i++) {
+                for (let j = 0; j < 9; j++) {
+                    if (board[i][j] !== solution[i][j]) return;
+                }
+            }
+            
+            clearInterval(timerInterval);
+            createConfetti();
+            document.getElementById('finalTime').textContent = document.getElementById('timer').textContent;
+            setTimeout(() => document.getElementById('winModal').classList.remove('hidden'), 500);
+        }
+
+        function createConfetti() {
+            for (let i = 0; i < 50; i++) {
+                setTimeout(() => {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + '%';
+                    confetti.style.background = ['#1877f2', '#42b72a', '#ff6b35', '#e4335a', '#ffc107'][Math.floor(Math.random() * 5)];
+                    confetti.style.animationDelay = Math.random() * 0.5 + 's';
+                    document.body.appendChild(confetti);
+                    setTimeout(() => confetti.remove(), 3000);
+                }, i * 30);
+            }
+        }
+
+        function startTimer() {
+            clearInterval(timerInterval);
+            seconds = 0;
+            timerInterval = setInterval(() => {
+                seconds++;
+                const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+                const secs = (seconds % 60).toString().padStart(2, '0');
+                document.getElementById('timer').textContent = `${mins}:${secs}`;
+            }, 1000);
+        }
+
+        function showDifficultyModal() {
+            document.getElementById('difficultyModal').classList.remove('hidden');
+        }
+
+        function hideDifficultyModal() {
+            document.getElementById('difficultyModal').classList.add('hidden');
+        }
+
+        function hideWinModal() {
+            document.getElementById('winModal').classList.add('hidden');
+        }
+
+        function shareToFacebook() {
+            const time = document.getElementById('finalTime').textContent;
+            const text = `I just achieved zen by solving a SudokuZen puzzle in ${time}! 🧘✨ Can you beat my time?`;
+            alert(`Share your achievement:\n\n${text}\n\n(In a real app, this would open social media share options)`);
+        }
+
+        function startNewGame(difficulty) {
+            currentDifficulty = difficulty;
+            document.getElementById('difficulty').textContent = difficulty.charAt(0).toUpperCase() + difficulty.slice(1);
+            mistakes = 0;
+            document.getElementById('mistakes').textContent = '0';
+            selectedCell = null;
+            
+            generateSudoku(difficulty);
+            
+            const cells = document.querySelectorAll('.cell');
+            cells.forEach(cell => delete cell.dataset.userInput);
+            
+            renderBoard();
+            startTimer();
+            hideDifficultyModal();
+        }
+
+        function showHelpModal() {
+            document.getElementById('helpModal').classList.remove('hidden');
+        }
+
+        function hideHelpModal() {
+            document.getElementById('helpModal').classList.add('hidden');
+        }
+
+        // Keyboard Controls
+        document.addEventListener('keydown', function(e) {
+            // Ignore if modal is open
+            if (!document.getElementById('difficultyModal').classList.contains('hidden') || 
+                !document.getElementById('winModal').classList.contains('hidden') ||
+                !document.getElementById('helpModal').classList.contains('hidden')) {
+                return;
+            }
+
+            // Number input (1-9)
+            if (e.key >= '1' && e.key <= '9') {
+                selectNumber(parseInt(e.key));
+                return;
+            }
+
+            // Delete/Backspace to erase
+            if (e.key === 'Backspace' || e.key === 'Delete') {
+                e.preventDefault();
+                eraseCell();
+                return;
+            }
+
+            // Arrow key navigation
+            if (selectedCell === null) {
+                selectedCell = 0;
+                selectCell(0);
+                return;
+            }
+
+            const row = Math.floor(selectedCell / 9);
+            const col = selectedCell % 9;
+            let newRow = row;
+            let newCol = col;
+
+            if (e.key === 'ArrowUp') {
+                e.preventDefault();
+                newRow = row > 0 ? row - 1 : 8;
+            } else if (e.key === 'ArrowDown') {
+                e.preventDefault();
+                newRow = row < 8 ? row + 1 : 0;
+            } else if (e.key === 'ArrowLeft') {
+                e.preventDefault();
+                newCol = col > 0 ? col - 1 : 8;
+            } else if (e.key === 'ArrowRight') {
+                e.preventDefault();
+                newCol = col < 8 ? col + 1 : 0;
+            } else if (e.key === 'Tab') {
+                e.preventDefault();
+                // Move to next empty cell
+                let nextIndex = (selectedCell + 1) % 81;
+                let attempts = 0;
+                while (attempts < 81) {
+                    const r = Math.floor(nextIndex / 9);
+                    const c = nextIndex % 9;
+                    if (board[r][c] === 0) {
+                        selectCell(nextIndex);
+                        return;
+                    }
+                    nextIndex = (nextIndex + 1) % 81;
+                    attempts++;
+                }
+                return;
+            }
+
+            const newIndex = newRow * 9 + newCol;
+            if (newIndex !== selectedCell) {
+                selectCell(newIndex);
+            }
+        });
+
+        initBoard();
+        startNewGame('easy');
+      
+      function toggleMusicPlayer() {
+    const modal = document.getElementById('musicPlayerModal');
+    modal.classList.toggle('hidden');
+}
+    </script>
+</body>
+</html>
